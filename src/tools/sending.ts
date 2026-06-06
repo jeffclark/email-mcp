@@ -175,16 +175,26 @@ export function registerSendingTools(server: McpServer, accountManager: AccountM
     {
       accountId: z.string(),
       to: z.array(ContactSchema),
+      cc: z.array(ContactSchema).optional(),
+      bcc: z.array(ContactSchema).optional(),
       subject: z.string(),
       body: BodySchema,
+      // Threading headers so a draft can be a proper reply (e.g. /email-digest).
+      // The IMAP draft builder already writes these when present.
+      inReplyTo: z.string().optional(),
+      references: z.array(z.string()).optional(),
     },
     async (args) => {
       try {
         const provider = await accountManager.getProvider(args.accountId);
         const params: SendEmailParams = {
           to: args.to,
+          cc: args.cc,
+          bcc: args.bcc,
           subject: args.subject,
           body: args.body,
+          inReplyTo: args.inReplyTo,
+          references: args.references,
         };
         const result = await provider.createDraft(params);
         return jsonResult(result);
