@@ -36,13 +36,30 @@ export class AccountManager {
 
   async listAccounts(): Promise<Account[]> {
     const creds = await this.store.list();
-    return creds.map((c) => ({
-      id: c.id,
-      name: c.name,
-      provider: c.provider,
-      email: c.email,
-      connected: this.providers.has(c.id),
-    }));
+    return Promise.all(
+      creds.map(async (c) => {
+        // `connected` should reflect whether the account is actually reachable,
+        // not merely whether a socket is already cached (which is almost never
+        // true on a fresh call). Probe with the stored credentials so callers
+        // don't mistake a cold cache for a broken/unauthenticated account.
+        let connected = this.providers.has(c.id);
+        if (!connected) {
+          try {
+            const provider = await this.getProvider(c.id);
+            connected = (await provider.testConnection()).success;
+          } catch {
+            connected = false;
+          }
+        }
+        return {
+          id: c.id,
+          name: c.name,
+          provider: c.provider,
+          email: c.email,
+          connected,
+        };
+      }),
+    );
   }
 
   async getProvider(accountId: string): Promise<EmailProvider> {
